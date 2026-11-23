@@ -5,7 +5,8 @@
  */
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { NotesKey } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import styles from './NotesPanel.module.css'
 // Paper artwork (sheets, tape, swatches) owns its theme-constant palette;
@@ -34,17 +35,17 @@ interface Draft {
 type Filter = 'all' | Kind
 
 const KEY = 'dsh.notes.v1'
-const PAPER_COLORS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: '#fde68a', label: '柠檬黄' },
-  { value: '#fbcfe8', label: '樱花粉' },
-  { value: '#bfdbfe', label: '天空蓝' },
-  { value: '#bbf7d0', label: '薄荷绿' },
-  { value: '#ddd6fe', label: '薰衣草' },
-  { value: '#fed7aa', label: '暖橙' },
+const PAPER_COLORS: ReadonlyArray<{ value: string; label: NotesKey }> = [
+  { value: '#fde68a', label: 'color.yellow' },
+  { value: '#fbcfe8', label: 'color.pink' },
+  { value: '#bfdbfe', label: 'color.blue' },
+  { value: '#bbf7d0', label: 'color.green' },
+  { value: '#ddd6fe', label: 'color.purple' },
+  { value: '#fed7aa', label: 'color.orange' },
 ]
 const DEFAULT_COLOR = '#fde68a'
-const KIND_LABEL: Record<Kind, string> = { note: '笔记', sticky: '便签' }
-const FILTERS: ReadonlyArray<readonly [Filter, string]> = [['sticky', '便签'], ['note', '笔记'], ['all', '全部']]
+const KIND_LABEL: Record<Kind, NotesKey> = { note: 'kind.note', sticky: 'kind.sticky' }
+const FILTERS: ReadonlyArray<readonly [Filter, NotesKey]> = [['sticky', 'kind.sticky'], ['note', 'kind.note'], ['all', 'filter.all']]
 
 function load(): Note[] {
   try {
@@ -58,7 +59,7 @@ function load(): Note[] {
 function save(list: Note[]): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(list))
-  } catch {
+  } catch (_error) {
     // Storage may be unavailable (private mode / quota); notes then live for this page only.
   }
 }
@@ -84,7 +85,7 @@ const emptyFields = (kind: Kind): Draft['fields'] => ({ title: '', kind, color: 
  * The notes panel body; ignores the main-slot standard props and drives all
  * of its own state locally.
  */
-export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
+export function NotesPanel({ t }: PropsLocale<'notes'>): ReactNode {
   const [notes, setNotes] = useState<Note[]>(load)
   const [filter, setFilter] = useState<Filter>('sticky')
   const [query, setQuery] = useState('')
@@ -116,7 +117,7 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
   const beginEdit = (n: Note): void => {
     setDraft({ id: n.id, fields: { title: n.title, kind: n.kind, color: n.color, content: n.content } })
   }
-  const closeEditor = (): void => setDraft(null)
+  const closeEditor = (): void => { setDraft(null) }
 
   const setFields = (patch: Partial<Draft['fields']>): void => {
     if (draft) {
@@ -164,8 +165,8 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
     return (
       <div className={styles.panel}>
         <div className={styles.header}>
-          <h2 className={styles.heading}>{draft.id === null ? '新建' : '编辑'}{KIND_LABEL[f.kind]}</h2>
-          <button type="button" className={styles.ghostBtn} onClick={closeEditor}>返回</button>
+          <h2 className={styles.heading}>{t(draft.id === null ? (f.kind === 'note' ? 'heading.new.note' : 'heading.new.sticky') : (f.kind === 'note' ? 'heading.edit.note' : 'heading.edit.sticky'))}</h2>
+          <button type="button" className={styles.ghostBtn} onClick={closeEditor}>{t('action.back')}</button>
         </div>
         <div
           className={`${styles.editor} ${paper ? paperStyles.editorPaper : ''}`}
@@ -180,9 +181,9 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
                   role="tab"
                   aria-selected={f.kind === k}
                   className={`${styles.segBtn} ${f.kind === k ? styles.segOn : ''}`}
-                  onClick={() => setFields({ kind: k })}
+                  onClick={() => { setFields({ kind: k }) }}
                 >
-                  {KIND_LABEL[k]}
+                  {t(KIND_LABEL[k])}
                 </button>
               ))}
             </div>
@@ -192,11 +193,11 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
                   <button
                     key={c.value}
                     type="button"
-                    aria-label={c.label}
-                    title={c.label}
+                    aria-label={t(c.label)}
+                    title={t(c.label)}
                     className={`${paperStyles.swatch} ${f.color === c.value ? styles.swatchOn : ''}`}
                     style={{ background: c.value }}
-                    onClick={() => setFields({ color: c.value })}
+                    onClick={() => { setFields({ color: c.value }) }}
                   />
                 ))}
               </div>
@@ -205,16 +206,16 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
           <input
             className={styles.titleInput}
             type="text"
-            placeholder="标题"
+            placeholder={t('field.title')}
             autoFocus
             value={f.title}
-            onChange={e => setFields({ title: e.target.value })}
+            onChange={(e) => { setFields({ title: e.target.value }) }}
           />
           <textarea
             className={styles.bodyInput}
-            placeholder="写点什么…"
+            placeholder={t('field.content')}
             value={f.content}
-            onChange={e => setFields({ content: e.target.value })}
+            onChange={(e) => { setFields({ content: e.target.value }) }}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                 handleSave()
@@ -222,10 +223,10 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
             }}
           />
           <div className={styles.editorFoot}>
-            <span className={styles.hint}>⌘/Ctrl + Enter 保存</span>
+            <span className={styles.hint}>{t('hint.save')}</span>
             <div className={styles.editorBtns}>
-              <button type="button" className={styles.ghostBtn} onClick={closeEditor}>取消</button>
-              <button type="button" className={styles.primaryBtn} onClick={handleSave}>保存</button>
+              <button type="button" className={styles.ghostBtn} onClick={closeEditor}>{t('action.cancel')}</button>
+              <button type="button" className={styles.primaryBtn} onClick={handleSave}>{t('action.save')}</button>
             </div>
           </div>
         </div>
@@ -237,18 +238,18 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
     <div className={styles.panel}>
       <div className={styles.header}>
         <div>
-          <h2 className={styles.heading}>{filter === 'note' ? '笔记' : filter === 'all' ? '全部' : '便签墙'}</h2>
-          <p className={styles.sub}>{visible.length} 条{query.trim() ? '匹配' : ''}</p>
+          <h2 className={styles.heading}>{t(filter === 'note' ? 'kind.note' : filter === 'all' ? 'filter.all' : 'heading.sticky')}</h2>
+          <p className={styles.sub}>{t(query.trim() ? 'count.matching' : 'count.all', { count: visible.length })}</p>
         </div>
         <div className={styles.tools}>
           <input
             className={styles.search}
             type="search"
-            placeholder="搜索…"
+            placeholder={t('field.search')}
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value) }}
           />
-          <button type="button" className={styles.primaryBtn} onClick={beginNew}>＋ 新建</button>
+          <button type="button" className={styles.primaryBtn} onClick={beginNew}>{t('action.new')}</button>
         </div>
       </div>
       <div className={styles.segment} role="tablist">
@@ -259,16 +260,16 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
             role="tab"
             aria-selected={filter === k}
             className={`${styles.segBtn} ${filter === k ? styles.segOn : ''}`}
-            onClick={() => setFilter(k)}
+            onClick={() => { setFilter(k) }}
           >
-            {label}<span className={styles.count}>{counts[k]}</span>
+            {t(label)}<span className={styles.count}>{counts[k]}</span>
           </button>
         ))}
       </div>
       <div className={styles.wall}>
         <button type="button" className={styles.addCard} onClick={beginNew}>
           <span className={styles.plus}>＋</span>
-          <span>{filter === 'note' ? '新笔记' : '新便签'}</span>
+          <span>{t(filter === 'note' ? 'heading.new.note' : 'heading.new.sticky')}</span>
         </button>
         {visible.map((n) => {
           const sticky = n.kind === 'sticky'
@@ -281,22 +282,23 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
               key={n.id}
               className={`${styles.card} ${sticky ? paperStyles.sticky : styles.plain}`}
               style={style}
-              onClick={() => beginEdit(n)}
-              onMouseLeave={() => confirmId === n.id && setConfirmId(null)}
+              onClick={() => { beginEdit(n) }}
+              onMouseLeave={() => { if (confirmId === n.id) { setConfirmId(null) } }}
             >
               {sticky && <span className={paperStyles.tape} aria-hidden="true" />}
               <button
                 type="button"
                 className={`${styles.del} ${confirmId === n.id ? styles.delConfirm : ''}`}
+                aria-label={t(confirmId === n.id ? 'action.confirmDelete' : 'action.delete')}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleDelete(n.id)
                 }}
               >
-                {confirmId === n.id ? '确认删除' : '✕'}
+                {confirmId === n.id ? t('action.confirmDelete') : '✕'}
               </button>
-              {filter === 'all' && <span className={styles.kindTag}>{KIND_LABEL[n.kind]}</span>}
-              <h3 className={styles.cardTitle}>{n.title || '无标题'}</h3>
+              {filter === 'all' && <span className={styles.kindTag}>{t(KIND_LABEL[n.kind])}</span>}
+              <h3 className={styles.cardTitle}>{n.title || t('untitled')}</h3>
               {n.content && <p className={styles.cardText}>{n.content}</p>}
               <time className={styles.time}>{fmtTime(n.updatedAt)}</time>
             </article>
@@ -304,7 +306,7 @@ export function NotesPanel(_props: PropsRuntime<'main'>): ReactNode {
         })}
       </div>
       {visible.length === 0 && (
-        <div className={styles.empty}>{query.trim() ? '没有匹配的内容' : '墙上还空着,贴上第一张吧。'}</div>
+        <div className={styles.empty}>{t(query.trim() ? 'empty.search' : 'empty.wall')}</div>
       )}
     </div>
   )

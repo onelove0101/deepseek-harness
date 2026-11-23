@@ -43,7 +43,7 @@ Mount the row on the Host that serves the web client; it needs the `agents`, `sk
     maxInvocationLibraryBytes: 65536
 ```
 
-Every field is required and must be a positive safe integer; `maxDocumentBytes` must not exceed `maxLibraryBytes`. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-expert) is the exhaustive source for each field.
+Every field is required and must be a positive safe integer; `maxDocumentBytes` must not exceed `maxLibraryBytes`. [`ExpertLimits`](src/types.ts) defines each field.
 
 ### Experts, documents, and knowledge bases
 
@@ -92,7 +92,7 @@ An `agent/pre-step` listener calls `next()` first, ignores rejected steps, reads
 
 - [ui-expert](../../client/ui-expert/README.md) — the Settings page and the `@` menu source.
 - [dsh-tool-skill](../../skill/tool-skill/README.md) — the `/name` pre-step injection this package mirrors.
-- [Generated configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-expert) — every accepted field.
+- [`ExpertLimits`](src/types.ts) — every accepted configuration field.
 
 -----
 

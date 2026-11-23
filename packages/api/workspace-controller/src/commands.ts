@@ -2,11 +2,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { FolderId, GroupId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { Workspace, WorkspaceGroup } from '@deepseek-ai/dsh-workspace'
 import {
-  FolderId,
-  GroupId,
   WorkspaceActiveSessionError,
   WorkspaceArchivedSessionPinError,
   WorkspaceFolderInvalidError,
@@ -267,7 +265,7 @@ export class WorkspaceCommands {
   deleteGroup(request: WorkspaceGroupDeleteRequest): Promise<WorkspaceLayoutValue> {
     return this.enqueue(async () => {
       try {
-        await this.ctx.workspaceRegistry.deleteGroup(GroupId(request.groupId))
+        await this.ctx.workspaceRegistry.deleteGroup(brandString<GroupId>(request.groupId))
       } catch (error) {
         throw mapGroupFailure(error)
       }
@@ -285,7 +283,7 @@ export class WorkspaceCommands {
       try {
         await this.ctx.workspaceRegistry.moveToGroup(
           brandString<WorkspaceId>(request.workspaceId),
-          request.groupId === undefined ? undefined : GroupId(request.groupId),
+          request.groupId === undefined ? undefined : brandString<GroupId>(request.groupId),
           request.beforeWorkspaceId === undefined || request.beforeWorkspaceId === null
             ? request.beforeWorkspaceId
             : brandString<WorkspaceId>(request.beforeWorkspaceId),
@@ -334,7 +332,7 @@ export class WorkspaceCommands {
       if (title !== folder.title) {
         requireUniqueFolderTitle(workspace, title, folder.id)
         await this.guardFolder(request.workspaceId, request.folderId, undefined, () =>
-          workspace.setFolderTitle(FolderId(request.folderId), title))
+          workspace.setFolderTitle(brandString<FolderId>(request.folderId), title))
       }
       return { workspace: workspaceView(workspace) }
     })
@@ -349,7 +347,7 @@ export class WorkspaceCommands {
     return this.enqueue(async () => {
       const workspace = this.requireWorkspace(request.workspaceId)
       await this.guardFolder(request.workspaceId, request.folderId, undefined, () =>
-        workspace.deleteFolder(FolderId(request.folderId)))
+        workspace.deleteFolder(brandString<FolderId>(request.folderId)))
       return { workspace: workspaceView(workspace) }
     })
   }
@@ -365,7 +363,7 @@ export class WorkspaceCommands {
       await this.guardFolder(request.workspaceId, request.folderId, request.sessionId, () =>
         workspace.moveSessionToFolder(
           request.sessionId,
-          request.folderId === undefined ? undefined : FolderId(request.folderId),
+          request.folderId === undefined ? undefined : brandString<FolderId>(request.folderId),
         ))
       return { workspace: workspaceView(workspace) }
     })
@@ -405,7 +403,7 @@ export class WorkspaceCommands {
   }
 
   private requireGroup(groupId: GroupId): WorkspaceGroup {
-    const group = this.ctx.workspaceRegistry.getGroup(GroupId(groupId))
+    const group = this.ctx.workspaceRegistry.getGroup(groupId)
     if (group === undefined) {
       throw groupNotFound(groupId)
     }

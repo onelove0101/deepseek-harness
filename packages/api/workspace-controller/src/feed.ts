@@ -2,7 +2,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+import type { GroupId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { Deque } from '@deepseek-ai/dsh-deque'
 import type { DomainChanged } from '@deepseek-ai/dsh-storage-domain'
 import type {
@@ -14,9 +14,8 @@ import type {
 } from '@deepseek-ai/dsh-workspace'
 import {
   workspaceDomainState,
-  workspaceGroupRecord,
+  workspaceDomainSpec,
   workspaceRecord,
-  GroupId,
 } from '@deepseek-ai/dsh-workspace'
 import type {
   WorkspaceBaseline,
@@ -109,9 +108,9 @@ function changedWorkspaceView(workspaceId: string, value: unknown): WorkspaceVie
 }
 
 function changedGroupView(groupId: string, value: unknown): WorkspaceGroupView {
-  const record = workspaceGroupRecord.parse(value)
+  const record = workspaceDomainSpec.tables.groups.valueSchema.parse(value)
   return {
-    groupId: GroupId(groupId),
+    groupId: brandString<GroupId>(groupId),
     title: record.title,
     workspaceIds: [...record.workspaceIds],
     createdAt: record.createdAt,

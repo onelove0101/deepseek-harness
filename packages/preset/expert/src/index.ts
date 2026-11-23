@@ -39,8 +39,6 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
-export { composeInvocation, leadingExpertMention, renderedBytes, renderInvocation, renderLibrary, selectLibrary } from './invocation.ts'
-export { expertDomainSpec } from './spec.ts'
 
 /**
  * Required storage and invocation bounds; every field is a deployment decision.

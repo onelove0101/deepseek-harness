@@ -79,7 +79,9 @@ export class TestWorkspaces implements IWorkspaces {
       path: input.path,
       sessionIds: [],
       folders: [],
-    } as unknown as WorkspaceView
+      createdAt: '',
+      updatedAt: '',
+    }
   }
 
   /**
@@ -103,7 +105,7 @@ export class TestWorkspaces implements IWorkspaces {
     this.calls.push({ method: 'rename', args: [workspaceId, title] })
     const stub = this.stubs.get('rename')
     if (stub !== undefined) return await (stub(workspaceId, title) as Promise<WorkspaceView>)
-    return { workspaceId, title, path: `/${title}`, sessionIds: [], folders: [] } as unknown as WorkspaceView
+    return { workspaceId, title, path: `/${title}`, sessionIds: [], folders: [], createdAt: '', updatedAt: '' }
   }
 
   /**
@@ -136,7 +138,7 @@ export class TestWorkspaces implements IWorkspaces {
     this.calls.push({ method: 'insertSessionBefore', args: [workspaceId, sessionId, beforeSessionId] })
     const stub = this.stubs.get('insertSessionBefore')
     if (stub !== undefined) return await (stub(workspaceId, sessionId, beforeSessionId) as Promise<WorkspaceView>)
-    return { workspaceId, title: '', path: '', sessionIds: [sessionId], folders: [] } as unknown as WorkspaceView
+    return { workspaceId, title: '', path: '', sessionIds: [sessionId], folders: [], createdAt: '', updatedAt: '' }
   }
 
   /**
@@ -235,7 +237,7 @@ export class TestWorkspaces implements IWorkspaces {
     if (stub !== undefined) {
       return await (stub(workspaceId, folderId, title) as Promise<WorkspaceView>)
     }
-    return { workspaceId, title: '', path: '', sessionIds: [], folders: [] } as unknown as WorkspaceView
+    return { workspaceId, title: '', path: '', sessionIds: [], folders: [], createdAt: '', updatedAt: '' }
   }
 
   /**
@@ -248,7 +250,7 @@ export class TestWorkspaces implements IWorkspaces {
     this.calls.push({ method: 'deleteFolder', args: [workspaceId, folderId] })
     const stub = this.stubs.get('deleteFolder')
     if (stub !== undefined) return await (stub(workspaceId, folderId) as Promise<WorkspaceView>)
-    return { workspaceId, title: '', path: '', sessionIds: [], folders: [] } as unknown as WorkspaceView
+    return { workspaceId, title: '', path: '', sessionIds: [], folders: [], createdAt: '', updatedAt: '' }
   }
 
   /**
@@ -269,7 +271,7 @@ export class TestWorkspaces implements IWorkspaces {
     if (stub !== undefined) {
       return await (stub(workspaceId, sessionId, folderId) as Promise<WorkspaceView>)
     }
-    return { workspaceId, title: '', path: '', sessionIds: [], folders: [] } as unknown as WorkspaceView
+    return { workspaceId, title: '', path: '', sessionIds: [], folders: [], createdAt: '', updatedAt: '' }
   }
 
   /**

@@ -364,6 +364,27 @@ describe('WorkspaceController follow', () => {
     })
   })
 
+  it('validates Group snapshots before publishing a layout', async () => {
+    const { ctx, root } = await harness()
+    const workspace = await ctx.workspaceRegistry.create(stageDir(root, 'grouped'))
+    const group = await ctx.workspaceRegistry.createGroup('Team')
+    await ctx.workspaceRegistry.moveToGroup(workspace.id, group.id)
+    const feed = new WorkspaceFeed(ctx)
+    const before = feed.baseline()
+
+    expect(() => { ctx.emit('domain/changed', {
+      domain: 'workspace', table: 'groups', key: group.id, operation: 'put',
+      value: { title: 'Invalid', workspaceIds: 'not-an-array', createdAt: '', updatedAt: '' },
+    }) }).toThrow()
+    expect(feed.baseline()).toEqual(before)
+
+    ctx.emit('domain/changed', {
+      domain: 'workspace', table: 'groups', key: group.id, operation: 'put',
+      value: { title: 'Updated', workspaceIds: [workspace.id], createdAt: '', updatedAt: '' },
+    })
+    expect(feed.baseline().groups).toMatchObject([{ groupId: group.id, title: 'Updated', workspaceIds: [workspace.id] }])
+  })
+
   it('returns an anchored Group member order in the structural result', async () => {
     const { controller, root } = await harness()
     const alpha = await controller.create({ path: stageDir(root, 'alpha') })
@@ -423,12 +444,12 @@ describe('WorkspaceController follow', () => {
       workspaceId: first.workspace.workspaceId,
       title: 'Filed',
     })
-    await expect(nextFrame(iterator)).resolves.toEqual({
+    await expect(nextFrame(iterator)).resolves.toMatchObject({
       type: 'upsert',
-      workspace: expect.objectContaining({
+      workspace: {
         workspaceId: first.workspace.workspaceId,
-        folders: [expect.objectContaining({ folderId: folder.folder.folderId, title: 'Filed' })],
-      }),
+        folders: [{ folderId: folder.folder.folderId, title: 'Filed' }],
+      },
     })
 
     const session = ctx.sessions.create(SessionId('filed-session'), {
@@ -437,13 +458,13 @@ describe('WorkspaceController follow', () => {
     const workspace = ctx.workspaceRegistry.get(first.workspace.workspaceId)
     if (workspace === undefined) throw new Error('fixture Workspace disappeared')
     await workspace.attachSession(session.id)
-    await expect(nextFrame(iterator)).resolves.toEqual({
+    await expect(nextFrame(iterator)).resolves.toMatchObject({
       type: 'upsert',
-      workspace: expect.objectContaining({
+      workspace: {
         workspaceId: first.workspace.workspaceId,
         sessionIds: [session.id],
-        folders: [expect.objectContaining({ sessionIds: [] })],
-      }),
+        folders: [{ sessionIds: [] }],
+      },
     })
 
     await controller.moveSessionToFolder({
@@ -451,39 +472,39 @@ describe('WorkspaceController follow', () => {
       sessionId: session.id,
       folderId: folder.folder.folderId,
     })
-    await expect(nextFrame(iterator)).resolves.toEqual({
+    await expect(nextFrame(iterator)).resolves.toMatchObject({
       type: 'upsert',
-      workspace: expect.objectContaining({
+      workspace: {
         workspaceId: first.workspace.workspaceId,
         sessionIds: [session.id],
-        folders: [expect.objectContaining({ sessionIds: [session.id] })],
-      }),
+        folders: [{ sessionIds: [session.id] }],
+      },
     })
 
     await controller.moveSessionToFolder({
       workspaceId: first.workspace.workspaceId,
       sessionId: session.id,
     })
-    await expect(nextFrame(iterator)).resolves.toEqual({
+    await expect(nextFrame(iterator)).resolves.toMatchObject({
       type: 'upsert',
-      workspace: expect.objectContaining({
+      workspace: {
         workspaceId: first.workspace.workspaceId,
         sessionIds: [session.id],
-        folders: [expect.objectContaining({ sessionIds: [] })],
-      }),
+        folders: [{ sessionIds: [] }],
+      },
     })
 
     await controller.deleteFolder({
       workspaceId: first.workspace.workspaceId,
       folderId: folder.folder.folderId,
     })
-    await expect(nextFrame(iterator)).resolves.toEqual({
+    await expect(nextFrame(iterator)).resolves.toMatchObject({
       type: 'upsert',
-      workspace: expect.objectContaining({
+      workspace: {
         workspaceId: first.workspace.workspaceId,
         sessionIds: [session.id],
         folders: [],
-      }),
+      },
     })
 
     abort.abort()

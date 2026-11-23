@@ -12,7 +12,7 @@ import type { ProcessFoldChatData } from '../src/client/process-fold.ts'
 
 afterEach(() => { cleanup() })
 
-function props(data: ProcessFoldChatData): FoldProcessViewProps {
+function props(data: ProcessFoldChatData): Pick<FoldProcessViewProps, 'node' | 't'> {
   return {
     node: {
       key: 'k',
@@ -20,12 +20,12 @@ function props(data: ProcessFoldChatData): FoldProcessViewProps {
       id: '1',
       target: 'chat',
       anchorSeq: 1,
-      location: { kind: 'turn', turn: 1, status: 'open' },
+      location: { kind: 'unresolved' },
       visibility: 'visible',
       data,
     },
     t: (key: ChatProcessFoldKey) => key,
-  } as unknown as FoldProcessViewProps
+  }
 }
 
 const toolData: ProcessFoldChatData = { turn: 1, kind: 'tool', summary: 'bash(ls)', error: false }

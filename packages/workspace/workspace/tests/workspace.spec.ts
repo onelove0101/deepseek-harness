@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import Storage from '@deepseek-ai/dsh-storage'
 import type { StorageBackend } from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
@@ -16,8 +17,8 @@ import {
 import type { SessionPersistenceSnapshot } from '@deepseek-ai/dsh-session-persistence'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import WorkspaceRegistry, {
-  FolderId,
-  GroupId,
+  type FolderId,
+  type GroupId,
   WorkspaceId,
   type workspaceDomainState,
   WorkspaceFolderInvalidError,
@@ -702,7 +703,7 @@ describe('WorkspaceRegistry create and lookup', () => {
       groupRecord(id: GroupId): unknown
       listGroups(): unknown
     }
-    expect(() => internals.groupRecord(GroupId('00000000-0000-4000-8000-0000000000f1')))
+    expect(() => internals.groupRecord(brandString<GroupId>('00000000-0000-4000-8000-0000000000f1')))
       .toThrow(/missing group record/)
 
     // Seed a durable group, then drop its live cache entry: listGroups must
@@ -770,7 +771,23 @@ describe('Workspace session ordering', () => {
     expect(workspace.sessionIds).toEqual(['s2', 's1'])
     await workspace.attachSession(SessionId('s1'))
     expect(workspace.sessionIds).toEqual(['s2', 's1'])
+    expect(workspace.getSessionHeaders()).toEqual([header('s2', dir, 2), header('s1', dir, 1)])
     expect(storedRecord(result.pool, workspace.id).sessionIds).toEqual(['s2', 's1'])
+  })
+
+  it('includes a newly created and attached Session in later header lists', async () => {
+    const dir = await makeDir('attach-headers')
+    const result = await harness()
+    result.setSessions([header('s1', dir, 1)])
+    const workspace = await result.registry.create(dir)
+    await workspace.attachSession(SessionId('s1'))
+    const before = workspace.getSessionHeaders()
+    expect(before).toEqual([header('s1', dir, 1)])
+
+    result.setSessions([header('s1', dir, 1), header('s2', dir, 2)])
+    await workspace.attachSession(SessionId('s2'))
+    expect(workspace.getSessionHeaders()).toEqual([header('s2', dir, 2), header('s1', dir, 1)])
+    expect(before).toEqual([header('s1', dir, 1)])
   })
 
   it('moves one id before an anchor or to the end, durably', async () => {
@@ -925,11 +942,11 @@ describe('Workspace Session folders', () => {
     await workspace.detachSession(SessionId('s1'))
     const written = result.changes.length
 
-    await expect(workspace.setFolderTitle(FolderId('missing'), 'New')).rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
-    await expect(workspace.deleteFolder(FolderId('missing'))).rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
+    await expect(workspace.setFolderTitle(brandString<FolderId>('missing'), 'New')).rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
+    await expect(workspace.deleteFolder(brandString<FolderId>('missing'))).rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
     await expect(workspace.moveSessionToFolder(SessionId('s1'), folder.id))
       .rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
-    await expect(workspace.moveSessionToFolder(SessionId('s1'), FolderId('missing')))
+    await expect(workspace.moveSessionToFolder(SessionId('s1'), brandString<FolderId>('missing')))
       .rejects.toBeInstanceOf(WorkspaceFolderInvalidError)
     expect(result.changes).toHaveLength(written)
     expect(workspace.folders).toHaveLength(1)
@@ -950,11 +967,18 @@ describe('Workspace Session folders', () => {
     expect(workspace.sessionIds).toEqual(['s1', 's2'])
     expect(workspace.folders).toEqual([expect.objectContaining({ id: second.id, sessionIds: ['s2'] })])
     const secondUpdatedAt = workspace.folders[0]!.updatedAt
-    await new Promise(resolve => setTimeout(resolve, 1))
-    await workspace.detachSession(SessionId('s2'))
-    expect(workspace.sessionIds).toEqual(['s1'])
-    expect(workspace.folders[0]?.sessionIds).toEqual([])
-    expect(workspace.folders[0]?.updatedAt).not.toBe(secondUpdatedAt)
+    const detachedAt = new Date(Date.parse(secondUpdatedAt) + 1000)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(detachedAt)
+      await workspace.detachSession(SessionId('s2'))
+      expect(workspace.sessionIds).toEqual(['s1'])
+      expect(workspace.folders[0]?.sessionIds).toEqual([])
+      expect(workspace.folders[0]?.updatedAt).toBe(detachedAt.toISOString())
+      expect(workspace.folders[0]?.updatedAt).not.toBe(secondUpdatedAt)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reads legacy version-two Workspace records without a folders field as unfiled', async () => {
@@ -1122,6 +1146,7 @@ describe('header-validated membership projection', () => {
     onTestFinished(() => result.ctx.fiber.dispose())
     const workspace = result.registry.get(id)!
     expect(workspace.sessionIds).toEqual(['missing-dir'])
+    expect(workspace.getSessionHeaders()).toEqual([header('missing-dir', missing)])
     await workspace.setTitle('Validated')
     expect(storedRecord(pool, id).sessionIds).toEqual(['missing-dir'])
   })
@@ -1209,8 +1234,7 @@ describe('header-validated membership projection', () => {
     const dir = await makeDir('cache-diverged')
     const result = await harness()
     const workspace = await result.registry.create(dir)
-    const internals = result.registry as unknown as { entities: Map<WorkspaceId, unknown> }
-    internals.entities.delete(workspace.id)
+    result.registry['entities'].delete(workspace.id)
     expect(() => result.registry.list()).toThrow(/references missing workspace/)
   })
 
@@ -1246,7 +1270,7 @@ describe('header-validated membership projection', () => {
       {
         initialized: true,
         workspaceIds: [],
-        groupIds: [filingGroupId, untouchedGroupId].map(GroupId),
+        groupIds: [filingGroupId, untouchedGroupId].map(id => brandString<GroupId>(id)),
         pendingMutation: { operation: 'delete', workspaceId: deleteId },
       },
       // The delete recovery scrubs the id from every group record still
@@ -1259,8 +1283,8 @@ describe('header-validated membership projection', () => {
     const deleteRecovery = await harness({ pool: interruptedDelete })
     expect(deleteRecovery.registry.list()).toEqual([])
     expect(interruptedDelete.media.get('workspace')!.tables.get('workspaces')!.has(deleteId)).toBe(false)
-    const filingId = GroupId(filingGroupId)
-    const untouchedId = GroupId(untouchedGroupId)
+    const filingId = brandString<GroupId>(filingGroupId)
+    const untouchedId = brandString<GroupId>(untouchedGroupId)
     expect(storedState(interruptedDelete)).toEqual({
       initialized: true,
       workspaceIds: [],
@@ -1887,7 +1911,7 @@ describe('workspace groups', () => {
     const second = await harness({ pool })
     expect(second.registry.listGroups().map(group => group.title)).toEqual(['beta', 'alpha'])
     expect(second.registry.getGroup(beta.id)!.id).toBe(beta.id)
-    expect(second.registry.getGroup(GroupId('00000000-0000-4000-8000-0000000000f0'))).toBeUndefined()
+    expect(second.registry.getGroup(brandString<GroupId>('00000000-0000-4000-8000-0000000000f0'))).toBeUndefined()
   })
 
   it('renames through setTitle, updating the snapshot only after durability', async () => {
@@ -2029,7 +2053,7 @@ describe('workspace groups', () => {
     await result.registry.moveToGroup(alpha.id, group.id)
 
     const unknownWorkspace = WorkspaceId('00000000-0000-4000-8000-0000000000f1')
-    const unknownGroup = GroupId('00000000-0000-4000-8000-0000000000f2')
+    const unknownGroup = brandString<GroupId>('00000000-0000-4000-8000-0000000000f2')
     await expect(result.registry.moveToGroup(unknownWorkspace, group.id))
       .rejects.toBeInstanceOf(WorkspaceOrderInvalidError)
     await expect(result.registry.moveToGroup(alpha.id, unknownGroup))
@@ -2158,7 +2182,7 @@ describe('workspace groups', () => {
     const betaDir = await makeDir('dissolve-crash-beta')
     const alphaId = WorkspaceId('00000000-0000-4000-8000-0000000000e2')
     const betaId = WorkspaceId('00000000-0000-4000-8000-0000000000e3')
-    const groupId = GroupId('00000000-0000-4000-8000-0000000000e1')
+    const groupId = brandString<GroupId>('00000000-0000-4000-8000-0000000000e1')
     // Deletion commits the order write and the marker in one setState: the
     // resurfaced members and the dropped group id land together, so the
     // surviving marker always accompanies groupIds already without the id.
@@ -2186,7 +2210,7 @@ describe('workspace groups', () => {
 
   it('rejects a group-delete marker whose group order still contains the group', async () => {
     const alphaDir = await makeDir('dissolve-orphan')
-    const groupId = GroupId('00000000-0000-4000-8000-0000000000e4')
+    const groupId = brandString<GroupId>('00000000-0000-4000-8000-0000000000e4')
     // A delete marker with the id still in the group order cannot be a real
     // crash window (deletion drops the id alongside the marker), so it fails
     // loud as unexplained divergence.
@@ -2208,7 +2232,7 @@ describe('workspace groups', () => {
     const betaDir = await makeDir('recover-move-beta')
     const alphaId = WorkspaceId('00000000-0000-4000-8000-0000000000d1')
     const betaId = WorkspaceId('00000000-0000-4000-8000-0000000000d2')
-    const groupId = GroupId('00000000-0000-4000-8000-0000000000d3')
+    const groupId = brandString<GroupId>('00000000-0000-4000-8000-0000000000d3')
 
     // Crash before either slot write landed: the id still sits in the source.
     const beforeWrites = storedPool(
@@ -2263,7 +2287,7 @@ describe('workspace groups', () => {
     expect(third.registry.getGroup(groupId)!.workspaceIds).toEqual([betaId])
 
     // The id sitting in an unrelated slot is unexplained divergence.
-    const otherId = GroupId('00000000-0000-4000-8000-0000000000d4')
+    const otherId = brandString<GroupId>('00000000-0000-4000-8000-0000000000d4')
     const diverged = storedPool(
       [[alphaId, record(alphaDir, [])], [betaId, record(betaDir, [])]],
       {
@@ -2282,8 +2306,8 @@ describe('workspace groups', () => {
     const betaDir = await makeDir('scrub-beta')
     const alphaId = WorkspaceId('00000000-0000-4000-8000-0000000000c1')
     const betaId = WorkspaceId('00000000-0000-4000-8000-0000000000c2')
-    const firstGroup = GroupId('00000000-0000-4000-8000-0000000000c3')
-    const secondGroup = GroupId('00000000-0000-4000-8000-0000000000c4')
+    const firstGroup = brandString<GroupId>('00000000-0000-4000-8000-0000000000c3')
+    const secondGroup = brandString<GroupId>('00000000-0000-4000-8000-0000000000c4')
     // An interrupted delete left the id filed in both groups; recovery scrubs every filing.
     const pool = storedPool(
       [[alphaId, record(alphaDir, [])], [betaId, record(betaDir, [])]],
@@ -2326,7 +2350,7 @@ describe('workspace groups', () => {
   })
 
   it('recovers an interrupted group creation on restart', async () => {
-    const groupId = GroupId('00000000-0000-4000-8000-0000000000b1')
+    const groupId = brandString<GroupId>('00000000-0000-4000-8000-0000000000b1')
     // Creation marks before the record write, so a surviving marker always
     // accompanies groupIds without the id: recovery drops the orphan record.
     const pool = storedPool(
@@ -2576,8 +2600,8 @@ describe('workspace groups', () => {
     const betaDir = await makeDir('validate-beta')
     const alphaId = WorkspaceId('00000000-0000-4000-8000-0000000000a1')
     const betaId = WorkspaceId('00000000-0000-4000-8000-0000000000a2')
-    const firstGroup = GroupId('00000000-0000-4000-8000-0000000000a3')
-    const secondGroup = GroupId('00000000-0000-4000-8000-0000000000a4')
+    const firstGroup = brandString<GroupId>('00000000-0000-4000-8000-0000000000a3')
+    const secondGroup = brandString<GroupId>('00000000-0000-4000-8000-0000000000a4')
 
     const repeatedGroup = storedPool(
       [[alphaId, record(alphaDir, [])]],

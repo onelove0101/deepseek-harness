@@ -294,11 +294,11 @@ export class CommandUiRuntime extends Service implements CommandUiContract {
   private flyoutFor(name: string): { readonly available: (session: ClientSessionContext) => boolean; readonly flyout: AddContribution['flyout'] } | undefined {
     const contribution = this.live.contributions.get(name)
     if (contribution?.flyout !== undefined) {
-      return { available: contribution.available, flyout: contribution.flyout }
+      return { available: session => contribution.available(session), flyout: contribution.flyout }
     }
     const add = this.live.adds.get(name)
     if (add !== undefined) {
-      return { available: add.available, flyout: add.flyout }
+      return { available: session => add.available(session), flyout: add.flyout }
     }
     return undefined
   }
@@ -331,8 +331,7 @@ export class CommandUiRuntime extends Service implements CommandUiContract {
       ...(pick.candidate.description === undefined ? {} : { detail: pick.candidate.description }),
     }
     this.consumeVia(pick.session.sessionId, { via: 'menu', span: pick.span })
-    const { onSelect } = contribution.flyout
-    void Promise.resolve().then(() => onSelect(option, pick.session)).catch((error: unknown) => {
+    void Promise.resolve().then(() => contribution.flyout.onSelect(option, pick.session)).catch((error: unknown) => {
       this.noticeFor(pick.session.sessionId, 'error', error instanceof Error ? error.message : String(error))
     })
     return 'handled'

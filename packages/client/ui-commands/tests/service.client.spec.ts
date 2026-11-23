@@ -817,6 +817,33 @@ describe('flyout (nested choices beside a row)', () => {
     )
   })
 
+  it('preserves contribution and flyout receivers when listing and selecting', async () => {
+    const { command, source, mint } = await bench()
+    mint('s1').ctx.on('slash/input-consume-token', () => true)
+    const selected: boolean[] = []
+    const contribution = expertContribution({
+      available() { return this === contribution },
+      flyout: {
+        options: () => Promise.resolve([{ id: 'reviewer', label: 'Reviewer' }]),
+        onSelect() { selected.push(this === contribution.flyout) },
+      },
+    })
+    command.register(contribution)
+    const [row] = await source.submenu!(proj('s1'), { name: 'expert' }, new AbortController().signal)
+    expect(row?.name).toBe('reviewer')
+    expect(flyoutPick(source, { name: 'expert' }, row!, proj('s1'))).toBe('handled')
+    await Promise.resolve()
+    expect(selected).toEqual([true])
+  })
+
+  it('preserves the Add contribution receiver when listing choices', async () => {
+    const { command, source } = await bench()
+    const contribution = addContribution({ available() { return this === contribution } })
+    command.registerAdd(contribution)
+    const rows = await source.submenu!(proj('s1'), { name: 'expert' }, new AbortController().signal)
+    expect(rows.map(row => row.name)).toEqual(['reviewer', 'writer'])
+  })
+
   it('an unavailable, flyout-less, or vanished parent lists no rows', async () => {
     const { command, source } = await bench()
     command.register(expertContribution({ available: () => false }))

@@ -76,6 +76,36 @@ describe('sessions.deleteSession', () => {
     expect(removed).toEqual([])
   })
 
+  it('recognizes an ownership error from another module copy', async () => {
+    const { remote, removed } = await composed({
+      deleteSession: async () => {
+        const error = new Error('owned')
+        error.name = 'SessionAlreadyOwnedError'
+        throw error
+      },
+    })
+
+    const result = await remote.deleteSession({ sessionId: sid('owned-elsewhere') })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) { return }
+    expect(result.error.code).toBe('session/active')
+    expect(removed).toEqual([])
+  })
+
+  it('does not treat a non-Error with an ownership name as a conflict', async () => {
+    const { remote, forget } = await composed({
+      deleteSession: async () => { throw { name: 'SessionAlreadyOwnedError' } },
+    })
+
+    const result = await remote.deleteSession({ sessionId: sid('broken') })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) { return }
+    expect(result.error.code).toBe('gateway/internal')
+    expect(forget).not.toHaveBeenCalled()
+  })
+
   it('reports any other storage failure as an internal error', async () => {
     const { remote, forget } = await composed({
       deleteSession: async () => { throw new Error('disk on fire') },

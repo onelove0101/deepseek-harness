@@ -107,7 +107,12 @@ async function boot(made: Roots): Promise<Context> {
   ctx.baseUrl = pathToFileURL(made.base).href + '/'
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
+  const internal = ctx.loader.internal
+  if (internal === undefined || internal.version !== 'v2') {
+    throw new Error('Expected Node v2 module loader')
+  }
   ctx.loader.internal = {
+    ...internal,
     version: 'v2',
     async import(specifier: string) {
       if (!modules.has(specifier)) {
@@ -115,7 +120,7 @@ async function boot(made: Roots): Promise<Context> {
       }
       return modules.get(specifier)
     },
-  } as unknown as NonNullable<typeof ctx.loader.internal>
+  }
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
   await ctx.loader.await()
   expect([...ctx.loader.entries()].filter(entry => entry.fiber === undefined && !entry.disabled)).toEqual([])

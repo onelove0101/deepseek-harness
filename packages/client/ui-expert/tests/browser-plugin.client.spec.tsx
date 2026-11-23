@@ -120,7 +120,7 @@ describe('ui-expert browser plugin', () => {
     b.locale.setLocale('en')
     expect(resolveSlotLabel(b.slots.entries('settings.section')[0]!.options.label)).toBe('Experts')
 
-    const face = (entry.inject as unknown as () => ExpertsFace)()
+    const face = entry.inject!() as Record<string, unknown> & Pick<ExpertsFace, 'load'>
     b.ctx.emit('connection/reset')
     expect(b.list).not.toHaveBeenCalled()
     await face.load()

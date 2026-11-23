@@ -41,7 +41,8 @@ export class WorkspaceFolderInvalidError extends Error {
 /**
  * The registry-owned machinery an entity mutates through. Entities never see
  * the registry itself — only the open table, the canonical session-path
- * index backing the `sessionIds` projection, and attach-time header reads.
+ * index backing the `sessionIds` projection, its header index, and
+ * attach-time header reads.
  */
 export interface WorkspaceEntityHost {
   /**
@@ -66,6 +67,13 @@ export interface WorkspaceEntityHost {
    * no session with this id.
    */
   readSessionHeader(id: SessionId): Promise<SessionHeader>
+
+  /**
+   * Read the indexed header of a session that {@link candidateMatches} accepted.
+   * @param id - Session currently returned by `sessionIds`.
+   * @returns the immutable indexed header.
+   */
+  sessionHeader(id: SessionId): SessionHeader
 
   /**
    * Publish a successfully validated canonical cwd to the projection index.
@@ -118,6 +126,11 @@ export class WorkspaceEntity implements Workspace {
   get folders(): readonly WorkspaceFolder[] {
     const accounted = new Set(this.sessionIds)
     return this.record.folders.map(folder => this.folderView(folder, accounted))
+  }
+
+  /** Reads the registry's startup and attach-time header index without persistence I/O. */
+  getSessionHeaders(): readonly SessionHeader[] {
+    return this.sessionIds.map(id => this.host.sessionHeader(id))
   }
 
   async setTitle(title: string): Promise<void> {

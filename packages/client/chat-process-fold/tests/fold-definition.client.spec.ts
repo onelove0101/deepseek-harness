@@ -5,8 +5,11 @@
  * disclosure, not per-step boxes.
  */
 import { describe, expect, it } from 'vitest'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { MessageId, ToolCallId } from '@deepseek-ai/dsh-llm/types'
+import { SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session/types'
 import type {
-  ConversationNodeContext, ConversationNodeDefinition,
+  ConversationMatch, ConversationNodeContext, ConversationNodeDefinition, ConversationStartMatch,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
   processFoldDefinition, clipSummary, SUMMARY_LIMIT,
@@ -15,48 +18,66 @@ import {
 
 type Def = ConversationNodeDefinition<ProcessFoldState>
 type Event = Parameters<Def['match']>[0]
-type Match = NonNullable<ReturnType<Def['match']>>
-
-function event(seq: number, type: string, data: unknown, extra: Record<string, unknown> = {}): Event {
-  return { type, seq, time: 1000 + seq, data, ...extra } as unknown as Event
+function toolCall(seq: number, call: { id: string; name: string; arguments: string }): SessionEvent<'tool/call'> {
+  return {
+    type: 'tool/call', seq: SessionSeq(seq), time: 1000 + seq,
+    data: { turn: 1, step: 1, callId: brandString<ToolCallId>(call.id), name: call.name, arguments: call.arguments },
+  }
 }
 
-function toolCall(seq: number, call: { id: string; name: string; arguments: string }): Event {
-  return event(seq, 'tool/call', { turn: 1, callId: call.id, name: call.name, arguments: call.arguments })
-}
-
-function toolResult(seq: number, callId: string, isError: boolean): Event {
-  return event(seq, 'tool/result', {
-    turn: 1,
-    message: { source: { callId }, content: [{ type: 'text', text: isError ? 'boom' : 'ok', isError }] },
-  })
-}
-
-function reasoningMessage(seq: number, reasoning: string, reply = ''): Event {
-  return event(seq, 'assistant/message', {
-    turn: 1,
-    message: {
-      content: [
-        ...(reasoning === '' ? [] : [{ type: 'reasoning', text: reasoning }]),
-        ...(reply === '' ? [] : [{ type: 'text', text: reply }]),
-      ],
+function toolResult(seq: number, id: string, isError: boolean): SessionEvent<'tool/result'> {
+  const callId = brandString<ToolCallId>(id)
+  return {
+    type: 'tool/result', seq: SessionSeq(seq), time: 1000 + seq, surfaceOp: 'append',
+    data: {
+      turn: 1, step: 1,
+      message: {
+        id: brandString<MessageId>(`result-${seq}`), role: 'tool', source: { kind: 'tool', callId },
+        toolCallId: callId, content: [{ type: 'text', text: isError ? 'boom' : 'ok' }], isError,
+      },
     },
-  }, { surfaceOp: 'append' })
+  }
 }
 
-function matchOf(definition: Def, candidate: Event): Match {
+function reasoningMessage(seq: number, reasoning: string, reply = ''): SessionEvent<'assistant/message'> {
+  return {
+    type: 'assistant/message', seq: SessionSeq(seq), time: 1000 + seq, surfaceOp: 'append',
+    data: {
+      turn: 1, step: 1, stream: [],
+      message: {
+        id: brandString<MessageId>(`message-${seq}`), role: 'assistant',
+        source: { kind: 'model', provider: 'test', model: 'test' },
+        content: [
+          ...(reasoning === '' ? [] : [{ type: 'reasoning' as const, text: reasoning }]),
+          ...(reply === '' ? [] : [{ type: 'text' as const, text: reply }]),
+        ],
+      },
+    },
+  }
+}
+
+function matchOf(definition: Def, candidate: Event): ConversationMatch {
   const match = definition.match(candidate)
-  if (match === null) throw new Error(`event ${JSON.stringify(candidate.type)} did not match`)
-  return { ...match, event: candidate } as Match
+  if (match === null) {
+    throw new Error(`event ${JSON.stringify(candidate.type)} did not match`)
+  }
+  return { role: match.role, event: candidate, location: { kind: 'unresolved' } }
+}
+
+function context(state: ProcessFoldState | undefined, start?: ConversationStartMatch): ConversationNodeContext<ProcessFoldState> {
+  return { key: 'k', id: '1', kind: 'process-fold', matches: start === undefined ? [] : [start], start, state, current: new Map() }
 }
 
 function start(definition: Def, candidate: Event): ProcessFoldState {
-  return definition.start({} as never, matchOf(definition, candidate) as never, undefined as never)
+  const match = matchOf(definition, candidate)
+  if (match.role !== 'start') {
+    throw new Error('Expected a start match')
+  }
+  return definition.start(context(undefined, match), match, { previous: () => undefined })
 }
 
 function update(definition: Def, state: ProcessFoldState, candidate: Event): ProcessFoldState {
-  const context = { state } as unknown as ConversationNodeContext<ProcessFoldState> & { readonly state: ProcessFoldState }
-  return definition.update(context, matchOf(definition, candidate) as never)
+  return definition.update({ ...context(state), state }, matchOf(definition, candidate))
 }
 
 describe('processFoldDefinition.match', () => {
@@ -78,8 +99,8 @@ describe('processFoldDefinition.match', () => {
     expect(processFoldDefinition.match(reasoningMessage(4, '', 'final answer'))).toBeNull()
   })
 
-  it('ignores events without a numeric turn', () => {
-    const out = event(5, 'tool/call', { callId: 'c' })
+  it('ignores unrelated events', () => {
+    const out: SessionEvent<'turn/start'> = { type: 'turn/start', seq: SessionSeq(5), time: 1005, data: { turn: 1 } }
     expect(processFoldDefinition.match(out)).toBeNull()
   })
 })
@@ -107,20 +128,12 @@ describe('processFoldDefinition folding', () => {
 
   it('folds reasoning blocks but never the reply text', () => {
     const state = start(processFoldDefinition, reasoningMessage(2, 'step through', 'looking'))
-    expect(state).toMatchObject({ kind: 'reasoning', error: false })
+    expect(state).toMatchObject({ kind: 'reasoning', error: false, summary: 'step through' })
   })
 })
 
 describe('processFoldDefinition.buildViewNode', () => {
   it('returns null — process steps are revealed by the Turn-level button, not per-step boxes', () => {
-    const context = (state: ProcessFoldState) => ({
-      state,
-      key: 'k',
-      id: '1',
-      kind: 'process-fold',
-      matches: [],
-      start: { event: { seq: 2 } as never, location: { kind: 'turn', turn: 1, status: 'open' } as never },
-    }) as unknown as ConversationNodeContext<ProcessFoldState>
     const state = start(processFoldDefinition, toolCall(2, { id: 'c1', name: 'write', arguments: '{"file_path":"a"}' }))
     const node = processFoldDefinition.buildViewNode?.(context(state))
     expect(node).toBeNull()

@@ -26,7 +26,7 @@ type Editing = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; expert: Expe
  * @param props - composed slot props (see {@link ExpertsSectionProps}).
  * @returns the settings page element tree.
  */
-export function ExpertsSection(props: ExpertsSectionProps): ReactNode {
+export function ExpertsSection(props: Pick<ExpertsSectionProps, 't' | 'load' | 'saveExpert' | 'deleteExpert' | 'createDocument' | 'deleteDocument' | 'saveKnowledgeBase' | 'deleteKnowledgeBase' | 'useExperts'>): ReactNode {
   const { t, load, saveExpert, deleteExpert, createDocument, deleteDocument, saveKnowledgeBase, deleteKnowledgeBase, useExperts } = props
   const state = useExperts(snapshot => snapshot)
   const [editing, setEditing] = useState<Editing>({ kind: 'none' })

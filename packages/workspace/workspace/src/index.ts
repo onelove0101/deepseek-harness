@@ -38,7 +38,7 @@ export type {
   Workspace, WorkspaceFolder, WorkspaceGroup,
 } from './types.ts'
 export {
-  workspaceDomainState, workspaceFolderRecord, workspaceGroupRecord, workspaceRecord, workspaceDomainSpec,
+  workspaceDomainState, workspaceRecord, workspaceDomainSpec,
 } from './spec.ts'
 export type {
   WorkspaceDomainState,
@@ -65,24 +65,6 @@ export type FolderId = FolderIdBrand
  */
 export function WorkspaceId(id: string): WorkspaceId {
   return id as WorkspaceId
-}
-
-/**
- * Brand a string as a {@link GroupId}.
- * @param id - Raw group id string.
- * @returns the same string, branded at compile time.
- */
-export function GroupId(id: string): GroupId {
-  return id as GroupId
-}
-
-/**
- * Brand a string as a {@link FolderId}.
- * @param id - Raw Folder id string.
- * @returns the same string, branded at compile time.
- */
-export function FolderId(id: string): FolderId {
-  return id as FolderId
 }
 
 /**
@@ -272,6 +254,14 @@ export class WorkspaceRegistry extends Service {
     table: () => this.requireTable(),
     candidateMatches: (id, path) => this.sessionPaths.get(id) === path || this.missingSessionPaths.has(id),
     readSessionHeader: id => this.readSessionHeader(id),
+    sessionHeader: (id) => {
+      const header = this.headers.get(id)
+      /* v8 ignore next 3 -- every path that admits a candidate indexes its header first. */
+      if (header === undefined) {
+        throw new Error(`workspace member '${id}' has no indexed session header`)
+      }
+      return header
+    },
     rememberSessionPath: (id, path) => {
       this.sessionPaths.set(id, path)
       this.missingSessionPaths.delete(id)
@@ -435,7 +425,7 @@ export class WorkspaceRegistry extends Service {
     return await this.enqueueOperation(async () => {
       const groupTable = this.requireGroupTable()
       const state = this.requireState()
-      const id = GroupId(randomUUID())
+      const id = brandString<GroupId>(randomUUID())
       const now = new Date().toISOString()
       const record: WorkspaceGroupRecord = { title, workspaceIds: [], createdAt: now, updatedAt: now }
       const pendingState: WorkspaceDomainState = {

@@ -1,0 +1,10 @@
+- heading "Sticky note wall" [level=2]
+- paragraph: 0 items
+- searchbox "Search…"
+- button "＋ New"
+- tablist:
+  - tab "Sticky notes 0" [selected]
+  - tab "Notes 0"
+  - tab "All 0"
+- button "＋ New sticky note"
+- text: The wall is empty. Add your first note.

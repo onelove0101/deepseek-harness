@@ -31,7 +31,7 @@ function headerTitle(kind: ProcessFoldKind, t: (key: ChatProcessFoldKey) => stri
  * @param props - chat node payload and localized chat-process-fold copy.
  * @returns the fold block.
  */
-export function FoldProcessView({ node, t }: FoldProcessViewProps) {
+export function FoldProcessView({ node, t }: Pick<FoldProcessViewProps, 'node' | 't'>) {
   const [open, setOpen] = useState(false)
   const data: ProcessFoldChatData = node.data
   const toggle = () => { setOpen(value => !value) }

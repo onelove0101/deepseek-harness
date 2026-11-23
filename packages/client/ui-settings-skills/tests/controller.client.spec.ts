@@ -11,13 +11,16 @@ function fakeScope(initial: string[], writable = true) {
   const listeners = new Set<() => void>()
   const set = vi.fn(async (_field: string, value: unknown) => {
     snapshot = { ...snapshot, value: { disabled: value as string[] } }
-    for (const listener of listeners) listener()
+    for (const listener of listeners) { listener() }
+    return true
   })
-  const scope = {
+  const scope: ConfigForm<SkillsSettings> = {
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    mutate: async () => true,
     set,
-  } as unknown as ConfigForm<SkillsSettings>
+    unset: async () => true,
+  }
   return { scope, set }
 }
 
@@ -132,12 +135,14 @@ describe('SkillsController', () => {
   })
 
   it('treats a scope without a value as nothing disabled and not writable', async () => {
-    const set = vi.fn(async () => {})
-    const scope = {
+    const set = vi.fn(async () => true)
+    const scope: ConfigForm<SkillsSettings> = {
       getSnapshot: () => ({ status: 'loading', value: undefined, base: undefined, user: undefined, revision: undefined, writable: true }),
       subscribe: () => () => {},
+      mutate: async () => true,
       set,
-    } as unknown as ConfigForm<SkillsSettings>
+      unset: async () => true,
+    }
     const controller = new SkillsController(fakeRemote(), scope)
     await controller.refresh()
     const state = controller.inject().hooks.skills.getSnapshot()

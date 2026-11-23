@@ -12,6 +12,7 @@ import type {
   ConversationNodeDefinition,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { ContentBlock } from '@deepseek-ai/dsh-llm/types'
 
 /** Event stream member observed by this Definition. */
 type ConversationEvent = Parameters<ConversationNodeDefinition['match']>[0]
@@ -57,12 +58,11 @@ function clip(value: string, limit: number): string {
 }
 
 /** Extract the statement's concatenated non-empty reasoning text. */
-function reasoningFrom(content: readonly unknown[]): string {
+function reasoningFrom(content: readonly ContentBlock[]): string {
   const parts: string[] = []
   for (const item of content) {
-    const candidate = item as { readonly type?: unknown; readonly text?: unknown }
-    if (candidate.type === 'reasoning' && typeof candidate.text === 'string' && candidate.text.trim() !== '') {
-      parts.push(candidate.text)
+    if (item.type === 'reasoning' && item.text.trim() !== '') {
+      parts.push(item.text)
     }
   }
   return parts.join('\n')
@@ -77,7 +77,7 @@ function eventTurn(event: ConversationEvent): number | undefined {
 function toolExcerpt(name: string, argsRaw: string): string {
   let args: unknown
   try {
-    args = JSON.parse(argsRaw) as unknown
+    args = JSON.parse(argsRaw)
   } catch {
     return clip(`${name}(${argsRaw})`, SUMMARY_LIMIT)
   }
@@ -116,8 +116,8 @@ export const processFoldDefinition: ConversationNodeDefinition<ProcessFoldState>
     }
     if (event.type === 'assistant/message' && event.surfaceOp === 'append') {
       // Reasoning blocks are process; the reply text is the result and is left out.
-      const content = (event.data.message as unknown as { readonly content?: readonly unknown[] }).content
-      if (content !== undefined && reasoningFrom(content) !== '') {
+      const content = event.data.message.content
+      if (reasoningFrom(content) !== '') {
         return { id: `reason:${event.seq}`, role: 'start' }
       }
     }
@@ -127,24 +127,19 @@ export const processFoldDefinition: ConversationNodeDefinition<ProcessFoldState>
     const turn = eventTurn(match.event)
     if (turn === undefined) throw new Error('process-fold requires a numeric turn')
     if (match.event.type === 'tool/call') {
-      const call = match.event.data as unknown as { readonly name?: unknown; readonly arguments?: unknown }
-      const name = typeof call.name === 'string' ? call.name : 'tool'
-      const args = typeof call.arguments === 'string' ? call.arguments : ''
-      return { turn, kind: 'tool', summary: toolExcerpt(name, args), error: false }
+      const call = match.event.data
+      return { turn, kind: 'tool', summary: toolExcerpt(call.name, call.arguments), error: false }
     }
     if (match.event.type === 'assistant/message') {
-      const content = (match.event.data.message as unknown as { readonly content?: readonly unknown[] }).content
-      return { turn, kind: 'reasoning', summary: clipSummary(reasoningFrom(content ?? [])), error: false }
+      const content = match.event.data.message.content
+      return { turn, kind: 'reasoning', summary: clipSummary(reasoningFrom(content)), error: false }
     }
     throw new Error('process-fold start requires tool/call or assistant/message')
   },
   update: (context, match) => {
     const state = context.state
     if (match.event.type !== 'tool/result') return state
-    const message = (match.event.data as unknown as {
-      readonly message?: { readonly content?: readonly { readonly isError?: unknown }[] }
-    }).message
-    const isError = message?.content?.[0]?.isError === true
+    const isError = match.event.data.message.isError === true
     if (!isError || state.error) return state
     return { ...state, error: true, summary: `⚠ ${state.summary}` }
   },

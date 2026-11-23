@@ -20,7 +20,7 @@ const row = (name: string, enabled: boolean) => ({
 function props(
   state: Partial<SkillsState>,
   actions: { setEnabled?: SkillsSectionProps['setEnabled']; add?: SkillsSectionProps['add']; load?: SkillsSectionProps['load'] } = {},
-): SkillsSectionProps {
+): Parameters<typeof SkillsSection>[0] {
   const full: SkillsState = {
     phase: 'ready', rows: [], writable: true, error: undefined, adding: false, actionError: undefined, ...state,
   }
@@ -29,8 +29,8 @@ function props(
     setEnabled: actions.setEnabled ?? (async () => {}),
     add: actions.add ?? (async () => true),
     load: actions.load ?? (async () => {}),
-    useSkills: ((select: (value: SkillsState) => unknown) => select(full)),
-  } as unknown as SkillsSectionProps
+    useSkills: select => select(full),
+  }
 }
 
 describe('SkillsSection', () => {

@@ -21,7 +21,7 @@ export type SkillsSectionProps =
  * @param props - composed slot props (see {@link SkillsSectionProps}).
  * @returns the settings page element tree.
  */
-export function SkillsSection(props: SkillsSectionProps): ReactNode {
+export function SkillsSection(props: Pick<SkillsSectionProps, 't' | 'setEnabled' | 'add' | 'load' | 'useSkills'>): ReactNode {
   const { t, setEnabled, add, load, useSkills } = props
   const state = useSkills(snapshot => snapshot)
   const [adding, setAdding] = useState(false)

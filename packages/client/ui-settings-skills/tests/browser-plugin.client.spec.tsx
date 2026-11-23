@@ -60,7 +60,7 @@ describe('ui-settings-skills browser plugin', () => {
     b.locale.setLocale('en')
     expect(resolveSlotLabel(b.slots.entries('settings.section')[0]!.options.label)).toBe('Skills')
 
-    const face = (entry.inject as unknown as () => SkillsFace)()
+    const face = entry.inject!() as Record<string, unknown> & Pick<SkillsFace, 'hooks' | 'load'>
     expect(face.hooks.skills.getSnapshot().writable).toBe(true)
     // Nothing is read until the page asks, and a reconnect before that stays silent.
     b.ctx.emit('connection/reset')

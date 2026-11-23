@@ -1,0 +1,16 @@
+- heading "新建便签" [level=2]
+- button "返回"
+- tablist:
+  - tab "便签" [selected]
+  - tab "笔记"
+- button "柠檬黄"
+- button "樱花粉"
+- button "天空蓝"
+- button "薄荷绿"
+- button "薰衣草"
+- button "暖橙"
+- textbox "标题": Draft title
+- textbox "写点什么…": Draft body
+- text: ⌘/Ctrl + Enter 保存
+- button "取消"
+- button "保存"

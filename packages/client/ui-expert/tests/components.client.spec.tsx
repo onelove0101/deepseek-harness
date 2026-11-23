@@ -33,7 +33,7 @@ const library = (patch: Partial<ExpertLibraryValue> = {}): ExpertLibraryValue =>
 type Actions = Partial<Pick<ExpertsSectionProps,
   'load' | 'saveExpert' | 'deleteExpert' | 'createDocument' | 'deleteDocument' | 'saveKnowledgeBase' | 'deleteKnowledgeBase'>>
 
-function props(state: Partial<ExpertsState>, actions: Actions = {}): ExpertsSectionProps {
+function props(state: Partial<ExpertsState>, actions: Actions = {}): Parameters<typeof ExpertsSection>[0] {
   const full: ExpertsState = {
     phase: 'ready', library: library(), skills: [], error: undefined, busy: false, actionError: undefined, ...state,
   }
@@ -46,8 +46,8 @@ function props(state: Partial<ExpertsState>, actions: Actions = {}): ExpertsSect
     deleteDocument: actions.deleteDocument ?? (async () => true),
     saveKnowledgeBase: actions.saveKnowledgeBase ?? (async () => true),
     deleteKnowledgeBase: actions.deleteKnowledgeBase ?? (async () => true),
-    useExperts: ((select: (value: ExpertsState) => unknown) => select(full)),
-  } as unknown as ExpertsSectionProps
+    useExperts: select => select(full),
+  }
 }
 
 const logErrorSilently = () => vi.spyOn(console, 'error').mockImplementation(() => {})

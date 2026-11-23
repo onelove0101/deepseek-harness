@@ -26,7 +26,8 @@ import {
   apply as storageDomainApply, Config as storageDomainConfig, inject as storageDomainInject, name as storageDomainName,
 } from '@deepseek-ai/dsh-storage-domain'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
-import ExpertService, { renderedBytes } from '../src/index.ts'
+import ExpertService from '../src/index.ts'
+import { renderedBytes } from '../src/invocation.ts'
 import type { Config, ExpertLibraryValue, ExpertSaveRequest } from '../src/index.ts'
 
 const limits: Config = {

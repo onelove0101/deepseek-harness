@@ -43,7 +43,7 @@ kind: "package-reference"
     maxInvocationLibraryBytes: 65536
 ```
 
-每个字段都必填，且必须是正的安全整数；`maxDocumentBytes` 不得超过 `maxLibraryBytes`。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-expert)是各字段的完整来源。
+每个字段都必填，且必须是正的安全整数；`maxDocumentBytes` 不得超过 `maxLibraryBytes`。[`ExpertLimits`](src/types.ts) 定义了各个字段。
 
 ### Expert、文档与知识库
 
@@ -92,7 +92,7 @@ Expert、文档与知识库是 `experts` storage domain 的三张表，因此沿
 
 - [ui-expert](../../client/ui-expert/README.zh.md)——设置页与 `@` 菜单来源。
 - [dsh-tool-skill](../../skill/tool-skill/README.zh.md)——本包所对应的 `/name` pre-step 注入。
-- [生成的配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-expert)——所有可接受的字段。
+- [`ExpertLimits`](src/types.ts)——所有可接受的配置字段。
 
 -----
 
