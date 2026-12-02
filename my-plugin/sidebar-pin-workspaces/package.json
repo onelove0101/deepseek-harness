@@ -1,0 +1,26 @@
+{
+  "name": "@local/sidebar-pin-workspaces",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pins the top of the sidebar and lets only the Workspaces list scroll, with a divider above the Workspaces header.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": false
+    }
+  }
+}

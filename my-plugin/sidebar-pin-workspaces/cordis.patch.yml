@@ -1,0 +1,3 @@
+- insert:
+    - id: sidebar-pin-workspaces
+      name: '@local/sidebar-pin-workspaces'

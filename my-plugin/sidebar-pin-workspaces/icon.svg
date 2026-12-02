@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#eef2f7"/>
+  <!-- pinned top block -->
+  <rect x="16" y="14" width="20" height="5" rx="2.5" fill="#5a6b85"/>
+  <rect x="16" y="27" width="28" height="5" rx="2.5" fill="#5a6b85"/>
+  <rect x="16" y="38" width="16" height="5" rx="2.5" fill="#a8b4c6"/>
+  <!-- divider -->
+  <line x1="14" y1="49" x2="50" y2="49" stroke="#c4cedd" stroke-width="1.5"/>
+  <!-- workspace list below the divider -->
+  <rect x="16" y="53" width="28" height="3" rx="1.5" fill="#a8b4c6"/>
+</svg>

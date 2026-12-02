@@ -44,6 +44,31 @@ pnpm dsh web
 
 `pnpm run build` 会准备仓库产物。`pnpm dsh web` 会直接使用这些已构建产物，不会重新构建。
 
+<a id="package-the-desktop-app"></a>
+
+### 打包桌面应用
+
+每个桌面端打包目标必须在其对应平台上构建。本地无签名构建不需要签名凭据。
+
+在 macOS 上，执行 `pnpm install --frozen-lockfile` 后，从仓库根目录运行：
+
+```sh
+pnpm run package:desktop:mac:arm64:unsigned
+```
+
+Intel Mac 请将 `mac:arm64:unsigned` 换成 `mac:x64:unsigned`。命令会打印 `DMG:` 及其路径，文件位于 `apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/`。加 `--check` 仅验证工具而不构建，加 `--dir` 则止步于解包后的应用。下载得到的无签名应用首次启动可能需要右键选择**打开**。
+
+在 Windows 11 x64 上，需要安装 Node.js、pnpm、Git、PowerShell 7（`pwsh`）、tar、Python、Visual C++ Build Tools 和 Windows SDK。将 `apps/desktop/.env.windows.example` 复制为 `.env.windows`，并填写 `DSH_DESKTOP_APP_ID` 与强制更新设置。然后运行：
+
+```sh
+pnpm run package:desktop:win:x64:unsigned --check
+pnpm run package:desktop:win:x64:unsigned
+```
+
+安装器会写入 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/`。Windows SmartScreen 会对无签名安装器给出警告。Windows x64 打包无法在 macOS 或 Linux 上运行。
+
+签名发布、版本和 CI 详见[打包指南](apps/desktop/packaging/README.zh.md)。
+
 ## 社区与支持
 
 - 通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。
